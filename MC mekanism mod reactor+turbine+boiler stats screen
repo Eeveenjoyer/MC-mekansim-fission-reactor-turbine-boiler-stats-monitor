@@ -1,0 +1,198 @@
+local r = peripheral.find("fissionReactorLogicAdapter")
+local b = peripheral.find("boilerValves") or peripheral.find("boilerValve")
+local t = peripheral.find("turbineValves") or peripheral.find("turbineValve")
+local m = peripheral.find("monitor")
+
+if not r then error("Nie znaleziono reaktora!") end
+if not b then error("Nie znaleziono boilera!") end
+if not t then error("Nie znaleziono turbiny!") end
+if not m then error("Nie znaleziono monitora!") end
+
+m.setTextScale(1)
+
+local function aktualizujMonitor()
+    -- --- 1. DANE REAKTORA ---
+    local isActive = false
+    if r.getStatus then isActive = r.getStatus()
+    elseif r.isActive then isActive = r.isActive() end
+
+    local temp = 300
+    if r.getTemperature then temp = r.getTemperature()
+    elseif r.getHeat then temp = r.getHeat() end
+    local tempPct = (temp / 1200) * 100
+    if tempPct > 100 then tempPct = 100 end
+
+    local fuelPct = 0
+    if r.getFuelFilledPercentage then fuelPct = r.getFuelFilledPercentage() * 100 end
+    local coolantPct = 0
+    if r.getCoolantFilledPercentage then coolantPct = r.getCoolantFilledPercentage() * 100 end
+    local heatedPct = 0
+    if r.getHeatedCoolantFilledPercentage then heatedPct = r.getHeatedCoolantFilledPercentage() * 100 end
+    local wastePct = 0
+    if r.getWasteFilledPercentage then wastePct = r.getWasteFilledPercentage() * 100 end
+    local burnRate = 0
+    if r.getBurnRate then burnRate = r.getBurnRate() or 0 end
+
+    -- --- 2. DANE BOILERA ---
+    local bWaterPct = 0
+    if b.getWaterFilledPercentage then bWaterPct = b.getWaterFilledPercentage() * 100 end
+    local bSteamPct = 0
+    if b.getSteamFilledPercentage then bSteamPct = b.getSteamFilledPercentage() * 100 end
+    local bCoolantPct = 0
+    if b.getCoolantFilledPercentage then bCoolantPct = b.getCoolantFilledPercentage() * 100 end
+    local bHeatedPct = 0
+    if b.getHeatedCoolantFilledPercentage then bHeatedPct = b.getHeatedCoolantFilledPercentage() * 100 end
+    local bHeat = 0
+    if b.getTemperature then bHeat = b.getTemperature() or 0 end
+
+    -- --- 3. DANE TURBINY ---
+    local energyPct = 0
+    if t.getEnergyFilledPercentage then energyPct = t.getEnergyFilledPercentage() * 100 end
+    local steamPct = 0
+    if t.getSteamFilledPercentage then steamPct = t.getSteamFilledPercentage() * 100 end
+    local waterPct = 0
+    if t.getWaterFilledPercentage then waterPct = t.getWaterFilledPercentage() * 100 end
+    local flowRate = 0
+    if t.getFlowRate then flowRate = t.getFlowRate() or 0 end
+    local production = 0
+    if t.getProductionRate then production = t.getProductionRate() or 0 end
+
+    -- --- RYSOWANIE (TRZY KOLUMNY) ---
+    m.clear()
+    
+    m.setCursorPos(1, 1)
+    m.setTextColor(colors.yellow)
+    m.write("====== CENTRUM DOWODZENIA ELEKTROWNIA NAUKOWA ======")
+    
+    -- KOLUMNA 1: REAKTOR (X1 = 1)
+    local X1 = 1
+    m.setCursorPos(X1, 3)
+    m.setTextColor(colors.yellow) m.write("[ REAKTOR ]")
+    
+    m.setCursorPos(X1, 4)
+    m.setTextColor(colors.white) m.write("Status: ")
+    if isActive then m.setTextColor(colors.green) m.write("ONLINE") else m.setTextColor(colors.red) m.write("OFFLINE") end
+    
+    m.setCursorPos(X1, 5)
+    m.setTextColor(colors.lightGray) m.write("Spal.:  ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f", burnRate))
+    
+    m.setCursorPos(X1, 7)
+    m.setTextColor(colors.lime) m.write("Paliwo: ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", fuelPct))
+    
+    m.setCursorPos(X1, 8)
+    m.setTextColor(colors.cyan) m.write("Chlod.: ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", coolantPct))
+    
+    m.setCursorPos(X1, 9)
+    m.setTextColor(colors.orange) m.write("G.Chl.: ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", heatedPct))
+    
+    m.setCursorPos(X1, 10)
+    if wastePct > 50 then m.setTextColor(colors.red) else m.setTextColor(colors.magenta) end
+    m.write("Odpady: ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", wastePct))
+    
+    m.setCursorPos(X1, 12)
+    if tempPct > 80 then m.setTextColor(colors.red) elseif tempPct > 50 then m.setTextColor(colors.orange) else m.setTextColor(colors.green) end
+    m.write("Cieplo: ")
+    m.write(string.format("%.1f%%", tempPct))
+
+    -- KOLUMNA 2: BOILER (X2 = 19)
+    local X2 = 19
+    m.setCursorPos(X2, 3)
+    m.setTextColor(colors.yellow) m.write("[ BOILER ]")
+    
+    m.setCursorPos(X2, 5)
+    m.setTextColor(colors.blue) m.write("Woda:    ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", bWaterPct))
+    
+    m.setCursorPos(X2, 6)
+    m.setTextColor(colors.red) m.write("Para:    ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", bSteamPct))
+    
+    m.setCursorPos(X2, 8)
+    m.setTextColor(colors.cyan) m.write("Chlod.:  ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", bCoolantPct))
+    
+    m.setCursorPos(X2, 9)
+    m.setTextColor(colors.orange) m.write("G.Chl.:  ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", bHeatedPct))
+    
+    m.setCursorPos(X2, 11)
+    m.setTextColor(colors.lightGray) m.write("Temp:    ")
+    if bHeat > 400 then m.setTextColor(colors.orange) else m.setTextColor(colors.green) end
+    m.write(string.format("%.0f K", bHeat))
+
+    -- KOLUMNA 3: TURBINA (X3 = 36 - delikatnie przesunięta w prawo na wypadek dłuższych tekstów)
+    local X3 = 36
+    m.setCursorPos(X3, 3)
+    m.setTextColor(colors.yellow) m.write("[ TURBINA ]")
+    
+    m.setCursorPos(X3, 4)
+    m.setTextColor(colors.lightGray) m.write("Prod:    ")
+    m.setTextColor(colors.green) m.write(string.format("%.0f FE/t", production))
+    
+    m.setCursorPos(X3, 5)
+    m.setTextColor(colors.lightGray) m.write("Przeplyw:")
+    m.setTextColor(colors.white) m.write(string.format(" %.0f mB", flowRate))
+    
+    m.setCursorPos(X3, 7)
+    m.setTextColor(colors.red) m.write("Para:    ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", steamPct))
+    
+    m.setCursorPos(X3, 8)
+    m.setTextColor(colors.blue) m.write("Woda:    ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", waterPct))
+    
+    m.setCursorPos(X3, 10)
+    m.setTextColor(colors.lightBlue) m.write("Energia: ")
+    m.setTextColor(colors.white) m.write(string.format("%.1f%%", energyPct))
+end
+
+while true do
+    aktualizujMonitor()
+    
+    term.clear()
+    term.setCursorPos(1,1)
+    print("=== STEROWANIE CENTRALNE ===")
+    print("Wpisz 'on' / 'off' lub podaj liczbe (burn rate)")
+    print("------------------------")
+    term.write("Polecenie: ")
+    
+    local timer = os.startTimer(2)
+    local event, param1
+    
+    while true do
+        event, param1 = os.pullEvent()
+        if event == "timer" and param1 == timer then
+            break
+        elseif event == "char" or event == "key" then
+            local komenda = read()
+            komenda = string.lower(komenda)
+            
+            if komenda == "on" then
+                if r.activate then r.activate() end
+                print("Wlaczono elektrownie!")
+                sleep(0.5)
+            elseif komenda == "off" then
+                if r.scram then r.scram() elseif r.deactivate then r.deactivate() end
+                print("Awaryjnie wylaczono elektrownie!")
+                sleep(0.5)
+            else
+                local nowaPredkosc = tonumber(komenda)
+                if nowaPredkosc and nowaPredkosc >= 0 then
+                    if r.setBurnRate then 
+                        r.setBurnRate(nowaPredkosc)
+                        print("Spalanie ustawiono na: " .. nowaPredkosc)
+                    end
+                else
+                    print("Blad komendy!")
+                end
+                sleep(1)
+            end
+            break
+        end
+    end
+end
